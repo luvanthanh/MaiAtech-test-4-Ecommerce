@@ -2,6 +2,10 @@
 get_header();
 
 $shop_url     = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/' );
+$default_category_id = absint( get_option( 'default_product_cat' ) );
+$category_shortcode  = '[product_categories number="6" columns="3" hide_empty="1"';
+$category_shortcode .= $default_category_id ? ' exclude="' . $default_category_id . '"' : '';
+$category_shortcode .= ']';
 $hero_products = function_exists( 'wc_get_products' ) ? wc_get_products(
 	array(
 		'status'   => 'publish',
@@ -90,17 +94,25 @@ if ( $hero_product && $hero_product->get_image_id() ) {
 		<a class="text-link" href="<?php echo esc_url( $shop_url ); ?>"><?php esc_html_e( 'Xem tất cả', 'forme-living' ); ?> →</a>
 	</div>
 	<?php if ( shortcode_exists( 'product_categories' ) ) : ?>
-		<div class="category-grid"><?php echo do_shortcode( '[product_categories number="6" columns="3" hide_empty="0"]' ); ?></div>
+		<div class="category-grid"><?php echo do_shortcode( $category_shortcode ); ?></div>
 	<?php endif; ?>
 </section>
 
 <?php if ( shortcode_exists( 'products' ) ) : ?>
-	<section class="section product-section" id="san-pham-noi-bat">
+	<section class="section product-section">
 		<div class="section-heading">
-			<div><p class="eyebrow"><?php esc_html_e( 'Được chọn cho không gian của bạn', 'forme-living' ); ?></p><h2><?php esc_html_e( 'Những món đồ nổi bật', 'forme-living' ); ?></h2></div>
-			<a class="text-link" href="<?php echo esc_url( $shop_url ); ?>"><?php esc_html_e( 'Đến cửa hàng', 'forme-living' ); ?> →</a>
+			<div><p class="eyebrow"><?php esc_html_e( 'Được chọn lọc cho bạn', 'forme-living' ); ?></p><h2><?php esc_html_e( 'Sản phẩm nổi bật', 'forme-living' ); ?></h2></div>
+			<a class="text-link" href="<?php echo esc_url( $shop_url ); ?>"><?php esc_html_e( 'Khám phá tất cả', 'forme-living' ); ?> →</a>
 		</div>
 		<?php echo do_shortcode( '[products limit="4" columns="4" visibility="featured"]' ); ?>
+	</section>
+
+	<section class="section product-section" id="san-pham-noi-bat">
+		<div class="section-heading">
+			<div><p class="eyebrow"><?php esc_html_e( 'Giá tốt cho không gian của bạn', 'forme-living' ); ?></p><h2><?php esc_html_e( 'Ưu đãi nổi bật', 'forme-living' ); ?></h2></div>
+			<a class="text-link" href="<?php echo esc_url( $shop_url ); ?>"><?php esc_html_e( 'Đến cửa hàng', 'forme-living' ); ?> →</a>
+		</div>
+		<?php echo do_shortcode( '[products limit="4" columns="4" on_sale="true"]' ); ?>
 	</section>
 
 	<section class="home-editorial">
@@ -120,6 +132,55 @@ if ( $hero_product && $hero_product->get_image_id() ) {
 		</div>
 		<?php echo do_shortcode( '[products limit="4" columns="4" orderby="date" order="DESC"]' ); ?>
 	</section>
+
+	<section class="section product-section section-tint">
+		<div class="section-heading">
+			<div><p class="eyebrow"><?php esc_html_e( 'Được khách hàng lựa chọn', 'forme-living' ); ?></p><h2><?php esc_html_e( 'Sản phẩm bán chạy', 'forme-living' ); ?></h2></div>
+			<a class="text-link" href="<?php echo esc_url( $shop_url ); ?>"><?php esc_html_e( 'Xem cửa hàng', 'forme-living' ); ?> →</a>
+		</div>
+		<?php echo do_shortcode( '[best_selling_products limit="4" columns="4"]' ); ?>
+	</section>
 <?php endif; ?>
+
+<?php
+$journal_posts = new WP_Query(
+	array(
+		'post_type'           => 'post',
+		'post_status'         => 'publish',
+		'posts_per_page'      => 3,
+		'ignore_sticky_posts' => true,
+	)
+);
+if ( $journal_posts->have_posts() ) :
+	?>
+	<section class="section journal-section" id="home-journal">
+		<div class="section-heading">
+			<div><p class="eyebrow"><?php esc_html_e( 'Ý tưởng cho tổ ấm', 'forme-living' ); ?></p><h2><?php esc_html_e( 'Tạp chí không gian sống', 'forme-living' ); ?></h2></div>
+			<a class="text-link" href="<?php echo esc_url( get_permalink( $journal_posts->posts[0] ) ); ?>"><?php esc_html_e( 'Đọc bài viết', 'forme-living' ); ?> →</a>
+		</div>
+		<div class="journal-grid">
+			<?php
+			while ( $journal_posts->have_posts() ) :
+				$journal_posts->the_post();
+				?>
+				<article class="journal-card">
+					<a class="journal-image" href="<?php the_permalink(); ?>">
+						<?php if ( has_post_thumbnail() ) : ?>
+							<?php the_post_thumbnail( 'large', array( 'loading' => 'lazy' ) ); ?>
+						<?php else : ?>
+							<span class="image-placeholder" aria-hidden="true"></span>
+						<?php endif; ?>
+					</a>
+					<p class="journal-meta"><?php echo esc_html( get_the_date() ); ?> · <?php the_author(); ?></p>
+					<h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3>
+					<p><?php echo esc_html( wp_trim_words( get_the_excerpt(), 20 ) ); ?></p>
+				</article>
+			<?php endwhile; ?>
+		</div>
+	</section>
+	<?php
+	wp_reset_postdata();
+endif;
+?>
 <?php
 get_footer();

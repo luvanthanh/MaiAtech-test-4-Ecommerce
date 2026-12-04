@@ -11,14 +11,14 @@
 	<header class="site-header">
 		<div class="header-inner">
 			<a class="site-brand" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php esc_attr_e( 'Trang chủ', 'forme-living' ); ?>">
-				<span class="brand-mark">F</span>
+				<span class="brand-mark">V</span>
 				<span><?php bloginfo( 'name' ); ?></span>
 			</a>
 			<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation">
 				<span><?php esc_html_e( 'Danh mục', 'forme-living' ); ?></span>
 			</button>
 			<nav class="primary-navigation" id="primary-navigation" aria-label="<?php esc_attr_e( 'Điều hướng chính', 'forme-living' ); ?>">
-				<?php wp_nav_menu( array( 'theme_location' => 'primary', 'container' => false, 'fallback_cb' => 'forme_living_menu_fallback' ) ); ?>
+				<?php forme_living_primary_menu(); ?>
 			</nav>
 			<div class="header-actions">
 				<form class="header-search" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>">

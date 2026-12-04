@@ -18,6 +18,7 @@ function forme_living_setup() {
 		array(
 			'primary' => __( 'Primary menu', 'forme-living' ),
 			'footer'  => __( 'Footer menu', 'forme-living' ),
+			'social'  => __( 'Social links', 'forme-living' ),
 		)
 	);
 }
@@ -58,12 +59,121 @@ function forme_living_product_actions() {
 }
 add_action( 'woocommerce_after_shop_loop_item', 'forme_living_product_actions', 20 );
 
+function forme_living_single_product_actions() {
+	global $product;
+	if ( ! $product instanceof WC_Product ) {
+		return;
+	}
+
+	$image_url = wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' );
+	if ( ! $image_url ) {
+		$image_url = wc_placeholder_img_src();
+	}
+
+	printf(
+		'<div class="forme-single-actions"><input type="hidden" name="add-to-cart" value="%1$s"><button class="forme-wishlist-toggle" type="button" data-product-id="%1$s" data-product-name="%2$s" data-product-url="%3$s" data-product-image="%4$s" aria-pressed="false">♡ <span>%5$s</span></button><button class="button forme-buy-now" type="submit" name="forme_buy_now" value="1">%6$s</button></div>',
+		esc_attr( $product->get_id() ),
+		esc_attr( $product->get_name() ),
+		esc_url( get_permalink( $product->get_id() ) ),
+		esc_url( $image_url ),
+		esc_html__( 'Thêm vào yêu thích', 'forme-living' ),
+		esc_html__( 'Mua ngay', 'forme-living' )
+	);
+}
+add_action( 'woocommerce_after_add_to_cart_button', 'forme_living_single_product_actions' );
+
+function forme_living_product_service_info() {
+	echo '<div class="forme-product-service"><p><strong>' . esc_html__( 'Thông tin giao hàng', 'forme-living' ) . '</strong><span>' . esc_html__( 'Phí và thời gian dự kiến được cập nhật theo địa chỉ ở bước thanh toán.', 'forme-living' ) . '</span></p><p><strong>' . esc_html__( 'Chính sách đổi trả', 'forme-living' ) . '</strong><span>' . esc_html__( 'Vui lòng liên hệ cửa hàng để xác nhận điều kiện áp dụng trước khi gửi sản phẩm.', 'forme-living' ) . '</span></p></div>';
+}
+add_action( 'woocommerce_after_add_to_cart_form', 'forme_living_product_service_info' );
+
+function forme_living_buy_now_redirect( $url ) {
+	if ( isset( $_POST['forme_buy_now'] ) && is_scalar( $_POST['forme_buy_now'] ) && '1' === (string) wp_unslash( $_POST['forme_buy_now'] ) ) {
+		return wc_get_checkout_url();
+	}
+	return $url;
+}
+add_filter( 'woocommerce_add_to_cart_redirect', 'forme_living_buy_now_redirect' );
+
+function forme_living_render_empty_cart_or_checkout( $content ) {
+	if ( is_admin() || ! is_main_query() || ! in_the_loop() ) {
+		return $content;
+	}
+
+	$shortcode = '';
+	if ( is_cart() && ! has_shortcode( $content, 'woocommerce_cart' ) && ! has_block( 'woocommerce/cart', $content ) ) {
+		$shortcode = '[woocommerce_cart]';
+	} elseif ( is_checkout() && ! is_order_received_page() && ! has_shortcode( $content, 'woocommerce_checkout' ) && ! has_block( 'woocommerce/checkout', $content ) ) {
+		$shortcode = '[woocommerce_checkout]';
+	}
+
+	if ( $shortcode && '' === trim( wp_strip_all_tags( strip_shortcodes( $content ) ) ) ) {
+		return do_shortcode( $shortcode );
+	}
+	return $content;
+}
+add_filter( 'the_content', 'forme_living_render_empty_cart_or_checkout', 20 );
+
 function forme_living_menu_fallback() {
 	echo '<ul class="menu"><li><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Trang chủ', 'forme-living' ) . '</a></li>';
 	if ( function_exists( 'wc_get_page_permalink' ) ) {
 		echo '<li><a href="' . esc_url( wc_get_page_permalink( 'shop' ) ) . '">' . esc_html__( 'Cửa hàng', 'forme-living' ) . '</a></li>';
 	}
-	echo '<li><a href="' . esc_url( get_permalink( get_option( 'page_for_posts' ) ) ) . '">' . esc_html__( 'Cẩm nang', 'forme-living' ) . '</a></li></ul>';
+	echo '</ul>';
+}
+
+function forme_living_primary_menu() {
+	wp_nav_menu(
+		array(
+			'theme_location' => 'primary',
+			'container'      => false,
+			'fallback_cb'    => 'forme_living_menu_fallback',
+		)
+	);
+
+	$locations   = get_nav_menu_locations();
+	$menu_items  = isset( $locations['primary'] ) ? wp_get_nav_menu_items( $locations['primary'] ) : array();
+	$has_journal = false;
+	$has_catalog = false;
+	foreach ( (array) $menu_items as $menu_item ) {
+		$title = strtolower( $menu_item->title );
+		if ( false !== strpos( $title, 'tạp chí' ) || false !== strpos( $title, 'blog' ) || false !== strpos( $title, 'bài viết' ) ) {
+			$has_journal = true;
+		}
+		if ( 'product_cat' === $menu_item->object || false !== strpos( $title, 'danh mục' ) ) {
+			$has_catalog = true;
+		}
+	}
+
+	echo '<ul class="forme-menu-extra">';
+	if ( ! $has_journal ) {
+		$journal_page_id = absint( get_option( 'page_for_posts' ) );
+		$journal_url     = $journal_page_id ? get_permalink( $journal_page_id ) : home_url( '/#home-journal' );
+		echo '<li class="menu-item forme-journal-menu"><a href="' . esc_url( $journal_url ) . '">' . esc_html__( 'Tạp chí', 'forme-living' ) . '</a></li>';
+	}
+
+	if ( ! $has_catalog ) {
+		$categories = get_terms(
+			array(
+				'taxonomy'   => 'product_cat',
+				'hide_empty' => true,
+				'number'     => 6,
+				'exclude'    => array( absint( get_option( 'default_product_cat' ) ) ),
+			)
+		);
+		if ( ! is_wp_error( $categories ) && $categories ) {
+			$shop_url     = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/' );
+			echo '<li class="menu-item menu-item-has-children forme-catalog-menu"><a href="' . esc_url( $shop_url ) . '">' . esc_html__( 'Danh mục', 'forme-living' ) . '</a><ul class="sub-menu">';
+			foreach ( $categories as $category ) {
+				$category_url = get_term_link( $category );
+				if ( ! is_wp_error( $category_url ) ) {
+					echo '<li class="menu-item menu-item-object-product_cat"><a href="' . esc_url( $category_url ) . '">' . esc_html( $category->name ) . '</a></li>';
+				}
+			}
+			echo '</ul></li>';
+		}
+	}
+	echo '</ul>';
 }
 
 function forme_living_filter_products( $query ) {

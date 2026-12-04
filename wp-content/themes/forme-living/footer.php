@@ -1,9 +1,9 @@
 	</main>
 	<footer class="site-footer">
-		<div class="footer-grid">
+		<div class="footer-grid<?php echo has_nav_menu( 'social' ) ? ' has-social' : ''; ?>">
 			<div class="footer-about">
 				<a class="site-brand footer-brand" href="<?php echo esc_url( home_url( '/' ) ); ?>">
-					<span class="brand-mark">F</span><span><?php bloginfo( 'name' ); ?></span>
+					<span class="brand-mark">V</span><span><?php bloginfo( 'name' ); ?></span>
 				</a>
 				<p><?php esc_html_e( 'Nội thất và vật dụng tinh giản, giúp ngôi nhà trở thành nơi bạn luôn muốn trở về.', 'forme-living' ); ?></p>
 			</div>
@@ -16,18 +16,24 @@
 				<ul>
 					<li><a href="<?php echo esc_url( function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/' ) ); ?>"><?php esc_html_e( 'Tài khoản của tôi', 'forme-living' ); ?></a></li>
 					<li><a href="<?php echo esc_url( function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_url( '/' ) ); ?>"><?php esc_html_e( 'Giỏ hàng', 'forme-living' ); ?></a></li>
-					<li><a href="<?php echo esc_url( get_permalink( get_option( 'page_for_posts' ) ) ); ?>"><?php esc_html_e( 'Cẩm nang', 'forme-living' ); ?></a></li>
+					<li><a href="<?php echo esc_url( function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : home_url( '/' ) ); ?>"><?php esc_html_e( 'Thanh toán', 'forme-living' ); ?></a></li>
 				</ul>
 			</div>
 			<div>
-				<h2><?php esc_html_e( 'Cập nhật từ cửa hàng', 'forme-living' ); ?></h2>
-				<p><?php esc_html_e( 'Khám phá bộ sưu tập mới và những gợi ý dành cho không gian sống.', 'forme-living' ); ?></p>
-				<form class="newsletter-form" action="#" method="post">
-					<label class="screen-reader-text" for="newsletter-email"><?php esc_html_e( 'Địa chỉ email', 'forme-living' ); ?></label>
-					<input id="newsletter-email" type="email" placeholder="<?php esc_attr_e( 'Email của bạn', 'forme-living' ); ?>" disabled>
-					<button type="button" disabled><?php esc_html_e( 'Đăng ký', 'forme-living' ); ?></button>
-				</form>
+				<h2><?php esc_html_e( 'Thông tin', 'forme-living' ); ?></h2>
+				<ul>
+					<?php if ( get_privacy_policy_url() ) : ?>
+						<li><a href="<?php echo esc_url( get_privacy_policy_url() ); ?>"><?php esc_html_e( 'Chính sách quyền riêng tư', 'forme-living' ); ?></a></li>
+					<?php endif; ?>
+					<li><a href="<?php echo esc_url( function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/' ) ); ?>"><?php esc_html_e( 'Khám phá cửa hàng', 'forme-living' ); ?></a></li>
+				</ul>
 			</div>
+			<?php if ( has_nav_menu( 'social' ) ) : ?>
+				<div class="footer-social">
+					<h2><?php esc_html_e( 'Kết nối với chúng tôi', 'forme-living' ); ?></h2>
+					<?php wp_nav_menu( array( 'theme_location' => 'social', 'container' => false, 'fallback_cb' => false ) ); ?>
+				</div>
+			<?php endif; ?>
 		</div>
 		<div class="footer-bottom">
 			<span>&copy; <?php echo esc_html( gmdate( 'Y' ) ); ?> <?php bloginfo( 'name' ); ?></span>

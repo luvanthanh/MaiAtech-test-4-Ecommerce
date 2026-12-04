@@ -40,29 +40,30 @@ function forme_living_enqueue_styles() {
 }
 add_action( 'wp_enqueue_scripts', 'forme_living_enqueue_styles' );
 
-function forme_living_menu_fallback() {
-	echo '<ul class="menu"><li><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Home', 'forme-living' ) . '</a></li>';
-	if ( function_exists( 'wc_get_page_permalink' ) ) {
-		echo '<li><a href="' . esc_url( wc_get_page_permalink( 'shop' ) ) . '">' . esc_html__( 'Shop', 'forme-living' ) . '</a></li>';
+function forme_living_product_actions() {
+	global $product;
+	if ( ! $product instanceof WC_Product ) {
+		return;
 	}
 
-	function forme_living_product_actions() {
-		global $product;
-		if ( ! $product instanceof WC_Product ) {
-			return;
-		}
-		printf(
-			'<div class="forme-product-actions"><button class="forme-wishlist-toggle" type="button" data-product-id="%1$s" data-product-name="%2$s" data-product-url="%3$s" data-product-image="%4$s" aria-pressed="false">♡ <span>%5$s</span></button><button class="forme-quick-view" type="button" data-product-url="%3$s">%6$s</button></div>',
-			esc_attr( $product->get_id() ),
-			esc_attr( $product->get_name() ),
-			esc_url( get_permalink( $product->get_id() ) ),
-			esc_url( wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' ) ? wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' ) : wc_placeholder_img_src() ),
-			esc_html__( 'Wishlist', 'forme-living' ),
-			esc_html__( 'Quick view', 'forme-living' )
-		);
+	printf(
+		'<div class="forme-product-actions"><button class="forme-wishlist-toggle" type="button" data-product-id="%1$s" data-product-name="%2$s" data-product-url="%3$s" data-product-image="%4$s" aria-pressed="false">♡ <span>%5$s</span></button><button class="forme-quick-view" type="button" data-product-url="%3$s">%6$s</button></div>',
+		esc_attr( $product->get_id() ),
+		esc_attr( $product->get_name() ),
+		esc_url( get_permalink( $product->get_id() ) ),
+		esc_url( wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' ) ? wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' ) : wc_placeholder_img_src() ),
+		esc_html__( 'Yêu thích', 'forme-living' ),
+		esc_html__( 'Xem nhanh', 'forme-living' )
+	);
+}
+add_action( 'woocommerce_after_shop_loop_item', 'forme_living_product_actions', 20 );
+
+function forme_living_menu_fallback() {
+	echo '<ul class="menu"><li><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Trang chủ', 'forme-living' ) . '</a></li>';
+	if ( function_exists( 'wc_get_page_permalink' ) ) {
+		echo '<li><a href="' . esc_url( wc_get_page_permalink( 'shop' ) ) . '">' . esc_html__( 'Cửa hàng', 'forme-living' ) . '</a></li>';
 	}
-	add_action( 'woocommerce_after_shop_loop_item', 'forme_living_product_actions', 20 );
-	echo '<li><a href="' . esc_url( get_permalink( get_option( 'page_for_posts' ) ) ) . '">' . esc_html__( 'Journal', 'forme-living' ) . '</a></li></ul>';
+	echo '<li><a href="' . esc_url( get_permalink( get_option( 'page_for_posts' ) ) ) . '">' . esc_html__( 'Cẩm nang', 'forme-living' ) . '</a></li></ul>';
 }
 
 function forme_living_filter_products( $query ) {

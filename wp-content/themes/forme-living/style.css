@@ -1,7 +1,7 @@
 /*
 Theme Name: Forme Living
 Description: A responsive furniture storefront theme for WooCommerce.
-Version: 1.0.6
+Version: 1.0.7
 Requires at least: 6.7
 Requires PHP: 7.4
 Text Domain: forme-living
@@ -153,7 +153,7 @@ h1, h2, h3 { margin-top: 0; font-family: var(--serif); font-weight: 400; line-he
 .product-section .price del { color: var(--muted); }
 .product-section .button { min-height: 38px; padding: 0 12px; background: var(--ink); color: white; font-size: 11px; white-space: nowrap; }
 .product-section .star-rating { color: #aa8251; }
-.product-section .onsale { top: 12px !important; left: 12px !important; min-height: 0; padding: 6px 9px; border-radius: 0; background: var(--olive); line-height: 1; }
+.product-section .onsale { top: 12px !important; right: auto !important; left: 12px !important; display: grid; width: 54px !important; min-width: 54px !important; height: 54px !important; min-height: 54px !important; padding: 4px !important; place-items: center; border-radius: 50% !important; background: var(--olive); color: #fff; font-size: 9px; font-weight: 700; line-height: 1.15 !important; }
 .product-section .product { position: relative; }
 .forme-product-actions { display: flex; gap: 12px; margin-top: 7px; }
 .forme-product-actions button { padding: 0; border: 0; color: var(--muted); background: transparent; font-size: 11px; }

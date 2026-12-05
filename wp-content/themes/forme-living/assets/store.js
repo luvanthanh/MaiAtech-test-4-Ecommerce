@@ -70,6 +70,171 @@ document.addEventListener('DOMContentLoaded', function () {
 		});
 	}
 
+	var productFilterForm = document.querySelector('.shop-filters form');
+	if (productFilterForm) {
+		productFilterForm.addEventListener('submit', function () {
+			productFilterForm.querySelectorAll('input[name="min_price"], input[name="max_price"]').forEach(function (input) {
+				if (!input.value.trim()) input.disabled = true;
+			});
+		});
+	}
+
+	function formatPriceAmount(amount, settings) {
+		var decimals = Number(settings.priceDecimals);
+		var fixedAmount = Number(amount).toFixed(Number.isInteger(decimals) ? decimals : 2);
+		var parts = fixedAmount.split('.');
+		parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, settings.priceThousandSeparator);
+		var formattedAmount = parts[0];
+		if (parts.length > 1) formattedAmount += settings.priceDecimalSeparator + parts[1];
+
+		var bdi = document.createElement('bdi');
+		var symbol = document.createElement('span');
+		symbol.className = 'woocommerce-Price-currencySymbol';
+		symbol.textContent = settings.priceSymbol;
+		switch (settings.pricePosition) {
+			case 'right':
+				bdi.append(formattedAmount, symbol);
+				break;
+			case 'left_space':
+				bdi.append(symbol, ' ', formattedAmount);
+				break;
+			case 'right_space':
+				bdi.append(formattedAmount, ' ', symbol);
+				break;
+			default:
+				bdi.append(symbol, formattedAmount);
+		}
+		return bdi;
+	}
+
+	function updatePriceAmount(amountElement, value, settings) {
+		var bdi = formatPriceAmount(value, settings);
+		amountElement.replaceChildren(bdi);
+	}
+
+	function updatePriceElement(priceElement, currentPrice, regularPrice, settings, quantity) {
+		if (!priceElement || !Number.isFinite(currentPrice)) return;
+		var regularAmount = priceElement.querySelector('del .woocommerce-Price-amount');
+		var saleAmount = priceElement.querySelector('ins .woocommerce-Price-amount');
+		if (regularAmount && saleAmount && Number.isFinite(regularPrice)) {
+			updatePriceAmount(regularAmount, regularPrice * quantity, settings);
+			updatePriceAmount(saleAmount, currentPrice * quantity, settings);
+			return;
+		}
+		var amountElement = priceElement.querySelector('.woocommerce-Price-amount');
+		if (amountElement) updatePriceAmount(amountElement, currentPrice * quantity, settings);
+	}
+
+	document.querySelectorAll('.single-product .summary > form.cart').forEach(function (form) {
+		var actions = form.querySelector('.forme-single-actions');
+		var quantityInput = form.querySelector('.quantity input.qty');
+		if (!actions || !quantityInput) return;
+
+		var settings = {
+			productPrice: Number(actions.dataset.productPrice),
+			productRegularPrice: Number(actions.dataset.productRegularPrice),
+			priceDecimals: actions.dataset.priceDecimals,
+			priceDecimalSeparator: actions.dataset.priceDecimalSeparator,
+			priceThousandSeparator: actions.dataset.priceThousandSeparator,
+			priceSymbol: actions.dataset.priceSymbol,
+			pricePosition: actions.dataset.pricePosition
+		};
+		var isVariable = form.classList.contains('variations_form');
+		var currentPrice = settings.productPrice;
+		var regularPrice = settings.productRegularPrice;
+
+		function renderPrice() {
+			var quantity = Number(quantityInput.value);
+			if (!Number.isFinite(quantity) || quantity <= 0) return;
+			var priceElement = isVariable
+				? form.querySelector('.woocommerce-variation-price')
+				: form.closest('.summary').querySelector(':scope > .price');
+			updatePriceElement(priceElement, currentPrice, regularPrice, settings, quantity);
+		}
+
+		quantityInput.addEventListener('input', renderPrice);
+		quantityInput.addEventListener('change', renderPrice);
+		if (isVariable && window.jQuery) {
+			window.jQuery(form)
+				.on('found_variation', function (event, variation) {
+					currentPrice = Number(variation.display_price);
+					regularPrice = Number(variation.display_regular_price);
+					window.requestAnimationFrame(renderPrice);
+				})
+				.on('reset_data hide_variation', function () {
+					currentPrice = NaN;
+					regularPrice = NaN;
+				});
+		} else if (!isVariable) {
+			renderPrice();
+		}
+	});
+
+	document.querySelectorAll('.single-product form.variations_form').forEach(function (form) {
+		var selects = Array.prototype.slice.call(form.querySelectorAll('table.variations select'));
+		if (!selects.length) return;
+
+		function updateOptions() {
+			selects.forEach(function (select) {
+				var selectedValue = select.value;
+				select.parentElement.querySelectorAll('.forme-variation-option').forEach(function (button) {
+					var option = Array.prototype.find.call(select.options, function (item) {
+						return item.value === button.dataset.value;
+					});
+					button.disabled = !option || option.disabled;
+					button.classList.toggle('is-selected', button.dataset.value === selectedValue);
+					button.setAttribute('aria-pressed', String(button.dataset.value === selectedValue));
+				});
+			});
+		}
+
+		selects.forEach(function (select) {
+			var row = select.closest('tr');
+			var label = row && row.querySelector('th.label');
+			var options = Array.prototype.filter.call(select.options, function (option) {
+				return option.value !== '';
+			});
+			if (!row || !options.length) return;
+
+			var optionGroup = document.createElement('div');
+			optionGroup.className = 'forme-variation-options';
+			optionGroup.setAttribute('role', 'group');
+			optionGroup.setAttribute('aria-label', label ? label.textContent.trim() : select.name);
+
+			options.forEach(function (option) {
+				var button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'forme-variation-option';
+				button.dataset.value = option.value;
+				button.textContent = option.textContent.trim();
+				button.setAttribute('aria-label', optionGroup.getAttribute('aria-label') + ': ' + button.textContent);
+				button.setAttribute('aria-pressed', 'false');
+				button.disabled = option.disabled;
+				button.addEventListener('click', function () {
+					select.value = option.value;
+					if (window.jQuery) {
+						window.jQuery(select).trigger('change');
+					} else {
+						select.dispatchEvent(new Event('change', { bubbles: true }));
+					}
+					updateOptions();
+				});
+				optionGroup.appendChild(button);
+			});
+
+			select.classList.add('forme-variation-select');
+			select.setAttribute('aria-hidden', 'true');
+			select.tabIndex = -1;
+			select.parentElement.insertBefore(optionGroup, select);
+			select.addEventListener('change', updateOptions);
+		});
+
+		updateOptions();
+		if (window.jQuery) {
+			window.jQuery(form).on('woocommerce_update_variation_values found_variation reset_data hide_variation', updateOptions);
+		}
+	});
+
 	document.querySelectorAll('.single-product form.cart .quantity').forEach(function (quantity) {
 		var input = quantity.querySelector('input.qty[type="number"]');
 		if (!input || quantity.classList.contains('forme-quantity-control')) return;

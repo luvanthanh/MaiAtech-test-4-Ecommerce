@@ -4,6 +4,7 @@ $journal_categories = get_categories(
 	array(
 		'hide_empty' => true,
 		'number'     => 6,
+		'exclude'    => array( absint( get_option( 'default_category' ) ) ),
 	)
 );
 $journal_page_id = absint( get_option( 'page_for_posts' ) );

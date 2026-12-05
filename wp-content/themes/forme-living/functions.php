@@ -71,13 +71,19 @@ function forme_living_single_product_actions() {
 	}
 
 	printf(
-		'<div class="forme-single-actions"><input type="hidden" name="add-to-cart" value="%1$s"><button class="forme-wishlist-toggle" type="button" data-product-id="%1$s" data-product-name="%2$s" data-product-url="%3$s" data-product-image="%4$s" aria-pressed="false">♡ <span>%5$s</span></button><button class="button forme-buy-now" type="submit" name="forme_buy_now" value="1">%6$s</button></div>',
+		'<div class="forme-single-actions" data-product-price="%6$s" data-product-regular-price="%7$s" data-price-decimals="%8$s" data-price-decimal-separator="%9$s" data-price-thousand-separator="%10$s" data-price-symbol="%11$s" data-price-position="%12$s"><button class="forme-wishlist-toggle" type="button" data-product-id="%1$s" data-product-name="%2$s" data-product-url="%3$s" data-product-image="%4$s" aria-pressed="false">♡ <span>%5$s</span></button></div>',
 		esc_attr( $product->get_id() ),
 		esc_attr( $product->get_name() ),
 		esc_url( get_permalink( $product->get_id() ) ),
 		esc_url( $image_url ),
 		esc_html__( 'Thêm vào yêu thích', 'forme-living' ),
-		esc_html__( 'Mua ngay', 'forme-living' )
+		esc_attr( wc_get_price_to_display( $product ) ),
+		esc_attr( wc_get_price_to_display( $product, array( 'price' => (float) $product->get_regular_price() ) ) ),
+		esc_attr( wc_get_price_decimals() ),
+		esc_attr( wc_get_price_decimal_separator() ),
+		esc_attr( wc_get_price_thousand_separator() ),
+		esc_attr( get_woocommerce_currency_symbol() ),
+		esc_attr( get_option( 'woocommerce_currency_pos', 'left' ) )
 	);
 }
 add_action( 'woocommerce_after_add_to_cart_button', 'forme_living_single_product_actions' );
@@ -86,14 +92,6 @@ function forme_living_product_service_info() {
 	echo '<div class="forme-product-service"><p><strong>' . esc_html__( 'Thông tin giao hàng', 'forme-living' ) . '</strong><span>' . esc_html__( 'Phí và thời gian dự kiến được cập nhật theo địa chỉ ở bước thanh toán.', 'forme-living' ) . '</span></p><p><strong>' . esc_html__( 'Chính sách đổi trả', 'forme-living' ) . '</strong><span>' . esc_html__( 'Vui lòng liên hệ cửa hàng để xác nhận điều kiện áp dụng trước khi gửi sản phẩm.', 'forme-living' ) . '</span></p></div>';
 }
 add_action( 'woocommerce_after_add_to_cart_form', 'forme_living_product_service_info' );
-
-function forme_living_buy_now_redirect( $url ) {
-	if ( isset( $_POST['forme_buy_now'] ) && is_scalar( $_POST['forme_buy_now'] ) && '1' === (string) wp_unslash( $_POST['forme_buy_now'] ) ) {
-		return wc_get_checkout_url();
-	}
-	return $url;
-}
-add_filter( 'woocommerce_add_to_cart_redirect', 'forme_living_buy_now_redirect' );
 
 function forme_living_render_empty_cart_or_checkout( $content ) {
 	if ( is_admin() || ! is_main_query() || ! in_the_loop() ) {
@@ -177,7 +175,9 @@ function forme_living_primary_menu() {
 }
 
 function forme_living_filter_products( $query ) {
-	if ( is_admin() || ! $query->is_main_query() || ( ! is_shop() && ! is_product_taxonomy() ) ) {
+	$is_shop_archive      = $query->is_post_type_archive( 'product' ) || $query->is_page( wc_get_page_id( 'shop' ) );
+	$is_product_taxonomy = $query->is_tax( get_object_taxonomies( 'product' ) );
+	if ( is_admin() || ! $query->is_main_query() || ( ! $is_shop_archive && ! $is_product_taxonomy ) ) {
 		return;
 	}
 
@@ -249,6 +249,19 @@ function forme_living_filter_products( $query ) {
 	}
 }
 add_action( 'pre_get_posts', 'forme_living_filter_products', 20 );
+
+function forme_living_remove_empty_price_filters( $wp ) {
+	if ( is_admin() ) {
+		return;
+	}
+
+	foreach ( array( 'min_price', 'max_price' ) as $param ) {
+		if ( isset( $_GET[ $param ] ) && is_scalar( $_GET[ $param ] ) && '' === trim( (string) wp_unslash( $_GET[ $param ] ) ) ) {
+			unset( $_GET[ $param ] );
+		}
+	}
+}
+add_action( 'parse_request', 'forme_living_remove_empty_price_filters', 1 );
 
 function forme_living_get_filter_terms( $taxonomy ) {
 	if ( ! taxonomy_exists( $taxonomy ) ) {

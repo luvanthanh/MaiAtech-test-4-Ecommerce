@@ -156,7 +156,8 @@ if ( $journal_posts->have_posts() ) :
 	<section class="section journal-section" id="home-journal">
 		<div class="section-heading">
 			<div><p class="eyebrow"><?php esc_html_e( 'Ý tưởng cho tổ ấm', 'forme-living' ); ?></p><h2><?php esc_html_e( 'Tạp chí không gian sống', 'forme-living' ); ?></h2></div>
-			<a class="text-link" href="<?php echo esc_url( get_permalink( $journal_posts->posts[0] ) ); ?>"><?php esc_html_e( 'Đọc bài viết', 'forme-living' ); ?> →</a>
+			<?php $journal_page_id = absint( get_option( 'page_for_posts' ) ); ?>
+			<a class="text-link" href="<?php echo esc_url( $journal_page_id ? get_permalink( $journal_page_id ) : get_permalink( $journal_posts->posts[0] ) ); ?>"><?php esc_html_e( 'Xem tất cả bài viết', 'forme-living' ); ?> →</a>
 		</div>
 		<div class="journal-grid">
 			<?php

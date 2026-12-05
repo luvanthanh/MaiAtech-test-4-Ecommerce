@@ -1,7 +1,7 @@
 /*
 Theme Name: Forme Living
 Description: A responsive furniture storefront theme for WooCommerce.
-Version: 1.0.15
+Version: 1.0.17
 Requires at least: 6.7
 Requires PHP: 7.4
 Text Domain: forme-living
@@ -192,10 +192,13 @@ h1, h2, h3 { margin-top: 0; font-family: var(--serif); font-weight: 400; line-he
 .journal-meta { margin: 16px 0 8px; color: var(--muted); font-size: 11px; }
 .journal-card h2, .journal-card h3 { margin: 0 0 8px; font-size: 23px; }
 .journal-card > p:last-child { color: var(--muted); font-size: 13px; }
+.journal-page h1, .journal-page h2, .journal-page h3,
+.journal-section .journal-card h2, .journal-section .journal-card h3,
+.search-results-section .journal-card h2, .search-results-section .journal-card h3 { font-family: var(--sans); letter-spacing: normal; }
 .journal-archive-description, .journal-article-content { color: var(--muted); line-height: 1.8; }
 .journal-article { max-width: 1000px; margin: 0 auto; }
 .journal-article-header { max-width: 780px; margin: 0 auto 32px; text-align: center; }
-.journal-article-header h1 { margin: 14px 0; font-size: clamp(36px, 5vw, 58px); }
+.journal-article-header h1 { margin: 14px 0; font-size: clamp(36px, 4.6vw, 52px); }
 .journal-article-categories { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .journal-article-categories a { padding: 6px 10px; border: 1px solid var(--line); color: var(--olive); font-size: 11px; }
 .journal-article-header .journal-meta { margin: 0; }

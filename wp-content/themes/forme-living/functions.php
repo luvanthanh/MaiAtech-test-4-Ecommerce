@@ -38,8 +38,101 @@ function forme_living_enqueue_styles() {
 		wp_get_theme()->get( 'Version' ),
 		true
 	);
+	wp_localize_script(
+		'forme-living-store',
+		'formeLivingWishlist',
+		array(
+			'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+			'nonce'      => wp_create_nonce( 'forme_living_wishlist' ),
+			'isLoggedIn' => is_user_logged_in(),
+		)
+	);
 }
 add_action( 'wp_enqueue_scripts', 'forme_living_enqueue_styles' );
+
+function forme_living_wishlist_product_data( $product_ids ) {
+	$items = array();
+
+	$product_ids = array_filter( (array) $product_ids, 'is_scalar' );
+	foreach ( array_unique( array_filter( array_map( 'absint', $product_ids ) ) ) as $product_id ) {
+		$product = wc_get_product( $product_id );
+		if ( ! $product || ! $product->is_visible() ) {
+			continue;
+		}
+
+		$image_url = wp_get_attachment_image_url( $product->get_image_id(), 'woocommerce_thumbnail' );
+		if ( ! $image_url ) {
+			$image_url = wc_placeholder_img_src();
+		}
+
+		$items[] = array(
+			'id'    => (string) $product_id,
+			'name'  => $product->get_name(),
+			'url'   => get_permalink( $product_id ),
+			'image' => $image_url,
+		);
+	}
+
+	return $items;
+}
+
+function forme_living_verify_wishlist_ajax_request() {
+	if ( ! is_user_logged_in() ) {
+		wp_send_json_error( array( 'message' => 'Vui lòng đăng nhập để truy cập danh sách yêu thích của tài khoản.' ), 401 );
+	}
+
+	if ( ! check_ajax_referer( 'forme_living_wishlist', 'nonce', false ) ) {
+		wp_send_json_error( array( 'message' => 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang.' ), 403 );
+	}
+}
+
+function forme_living_ajax_get_wishlist() {
+	forme_living_verify_wishlist_ajax_request();
+	if ( ! function_exists( 'wc_get_product' ) ) {
+		wp_send_json_error( array( 'message' => 'WooCommerce hiện không khả dụng.' ), 503 );
+	}
+
+	$product_ids = get_user_meta( get_current_user_id(), 'forme_living_wishlist_product_ids', true );
+	$items       = forme_living_wishlist_product_data( is_array( $product_ids ) ? $product_ids : array() );
+	wp_send_json_success( array( 'items' => $items ) );
+}
+add_action( 'wp_ajax_forme_living_get_wishlist', 'forme_living_ajax_get_wishlist' );
+
+function forme_living_ajax_save_wishlist() {
+	forme_living_verify_wishlist_ajax_request();
+	if ( ! function_exists( 'wc_get_product' ) ) {
+		wp_send_json_error( array( 'message' => 'WooCommerce hiện không khả dụng.' ), 503 );
+	}
+
+	$raw_product_ids = isset( $_POST['product_ids'] ) && is_string( $_POST['product_ids'] ) ? wp_unslash( $_POST['product_ids'] ) : '';
+	$product_ids     = json_decode( $raw_product_ids, true );
+	if ( ! is_array( $product_ids ) ) {
+		wp_send_json_error( array( 'message' => 'Danh sách sản phẩm yêu thích không hợp lệ.' ), 400 );
+	}
+
+	$valid_product_ids = array();
+	foreach ( array_slice( $product_ids, 0, 100 ) as $product_id ) {
+		if ( ! is_scalar( $product_id ) ) {
+			continue;
+		}
+
+		$product_id = absint( $product_id );
+		$product    = $product_id ? wc_get_product( $product_id ) : false;
+		if ( $product && $product->is_visible() ) {
+			$valid_product_ids[] = $product_id;
+		}
+	}
+	$valid_product_ids = array_values( array_unique( $valid_product_ids ) );
+
+	if ( $valid_product_ids ) {
+		update_user_meta( get_current_user_id(), 'forme_living_wishlist_product_ids', $valid_product_ids );
+	} else {
+		delete_user_meta( get_current_user_id(), 'forme_living_wishlist_product_ids' );
+	}
+
+	wp_send_json_success( array( 'items' => forme_living_wishlist_product_data( $valid_product_ids ) ) );
+}
+add_action( 'wp_ajax_forme_living_save_wishlist', 'forme_living_ajax_save_wishlist' );
 
 function forme_living_product_actions() {
 	global $product;
@@ -112,14 +205,18 @@ function forme_living_render_empty_cart_or_checkout( $content ) {
 }
 add_filter( 'the_content', 'forme_living_render_empty_cart_or_checkout', 20 );
 
-function forme_living_checkout_shipping_address_label( $translated_text, $text, $domain ) {
+function forme_living_woocommerce_frontend_labels( $translated_text, $text, $domain ) {
 	if ( 'woocommerce' === $domain && 'Ship to a different address?' === $text ) {
 		return 'Giao hàng ở một địa chỉ khác?';
 	}
 
+	if ( 'woocommerce' === $domain && is_order_received_page() && 'Order details' === $text ) {
+		return 'Đơn hàng của bạn';
+	}
+
 	return $translated_text;
 }
-add_filter( 'gettext_woocommerce', 'forme_living_checkout_shipping_address_label', 20, 3 );
+add_filter( 'gettext_woocommerce', 'forme_living_woocommerce_frontend_labels', 20, 3 );
 
 function forme_living_menu_fallback() {
 	echo '<ul class="menu"><li><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Trang chủ', 'forme-living' ) . '</a></li>';
@@ -128,6 +225,23 @@ function forme_living_menu_fallback() {
 	}
 	echo '</ul>';
 }
+
+function forme_living_filter_primary_menu_items( $items, $args ) {
+	if ( ! isset( $args->theme_location ) || 'primary' !== $args->theme_location ) {
+		return $items;
+	}
+
+	return array_values(
+		array_filter(
+			$items,
+			static function ( $item ) {
+				$title = strtolower( $item->title );
+				return false === strpos( $title, 'tạp chí' ) && false === strpos( $title, 'blog' );
+			}
+		)
+	);
+}
+add_filter( 'wp_nav_menu_objects', 'forme_living_filter_primary_menu_items', 10, 2 );
 
 function forme_living_primary_menu() {
 	wp_nav_menu(
@@ -140,23 +254,12 @@ function forme_living_primary_menu() {
 
 	$locations   = get_nav_menu_locations();
 	$menu_items  = isset( $locations['primary'] ) ? wp_get_nav_menu_items( $locations['primary'] ) : array();
-	$has_journal = false;
 	$has_catalog = false;
 	foreach ( (array) $menu_items as $menu_item ) {
 		$title = strtolower( $menu_item->title );
-		if ( false !== strpos( $title, 'tạp chí' ) || false !== strpos( $title, 'blog' ) || false !== strpos( $title, 'bài viết' ) ) {
-			$has_journal = true;
-		}
 		if ( 'product_cat' === $menu_item->object || false !== strpos( $title, 'danh mục' ) ) {
 			$has_catalog = true;
 		}
-	}
-
-	echo '<ul class="forme-menu-extra">';
-	if ( ! $has_journal ) {
-		$journal_page_id = absint( get_option( 'page_for_posts' ) );
-		$journal_url     = $journal_page_id ? get_permalink( $journal_page_id ) : home_url( '/#home-journal' );
-		echo '<li class="menu-item forme-journal-menu"><a href="' . esc_url( $journal_url ) . '">' . esc_html__( 'Tạp chí', 'forme-living' ) . '</a></li>';
 	}
 
 	if ( ! $has_catalog ) {
@@ -170,6 +273,7 @@ function forme_living_primary_menu() {
 		);
 		if ( ! is_wp_error( $categories ) && $categories ) {
 			$shop_url     = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/' );
+			echo '<ul class="forme-menu-extra">';
 			echo '<li class="menu-item menu-item-has-children forme-catalog-menu"><a href="' . esc_url( $shop_url ) . '">' . esc_html__( 'Danh mục', 'forme-living' ) . '</a><ul class="sub-menu">';
 			foreach ( $categories as $category ) {
 				$category_url = get_term_link( $category );
@@ -178,9 +282,9 @@ function forme_living_primary_menu() {
 				}
 			}
 			echo '</ul></li>';
+			echo '</ul>';
 		}
 	}
-	echo '</ul>';
 }
 
 function forme_living_filter_products( $query ) {

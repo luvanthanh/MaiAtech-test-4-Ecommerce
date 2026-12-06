@@ -1,2 +1,6 @@
 2026-12-06T15:50:41+00:00 WARNING Email "new_order" for order #168 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"new_order","status":"failed","recipient":"luvanthanh","order":168}
 2026-12-06T15:50:43+00:00 WARNING Email "customer_on_hold_order" for order #168 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"customer_on_hold_order","status":"failed","recipient":"nguyenvana","order":168}
+2026-12-06T16:06:23+00:00 WARNING Email "new_order" for order #169 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"new_order","status":"failed","recipient":"luvanthanh","order":169}
+2026-12-06T16:06:25+00:00 WARNING Email "customer_processing_order" for order #169 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"customer_processing_order","status":"failed","recipient":"nguyenvana","order":169}
+2026-12-06T16:49:43+00:00 WARNING Email "new_order" for order #170 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"new_order","status":"failed","recipient":"luvanthanh","order":170}
+2026-12-06T16:49:45+00:00 WARNING Email "customer_processing_order" for order #170 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"customer_processing_order","status":"failed","recipient":"nguyenvanb","order":170}

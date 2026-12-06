@@ -7,8 +7,13 @@ document.addEventListener('DOMContentLoaded', function () {
 	var wishlistItems = document.querySelector('.wishlist-items');
 	var wishlistBackdrop = document.querySelector('.wishlist-backdrop');
 	var wishlistKey = 'forme-living-wishlist';
+	var wishlistConfig = window.formeLivingWishlist || {};
+	var wishlistIsAccount = Boolean(Number(wishlistConfig.isLoggedIn));
+	var wishlistData = [];
+	var wishlistQueue = Promise.resolve();
+	var wishlistReady;
 
-	function readWishlist() {
+	function readLocalWishlist() {
 		try {
 			var items = JSON.parse(window.localStorage.getItem(wishlistKey) || '[]');
 			return Array.isArray(items) ? items : [];
@@ -18,12 +23,80 @@ document.addEventListener('DOMContentLoaded', function () {
 		}
 	}
 
+	function readWishlist() {
+		return wishlistIsAccount ? wishlistData.slice() : readLocalWishlist();
+	}
+
+	function wishlistRequest(action, data) {
+		if (!wishlistConfig.ajaxUrl || !wishlistConfig.nonce) {
+			return Promise.reject(new Error('Thiếu cấu hình đồng bộ danh sách yêu thích.'));
+		}
+
+		var requestData = new URLSearchParams();
+		requestData.append('action', action);
+		requestData.append('nonce', wishlistConfig.nonce);
+		Object.keys(data || {}).forEach(function (key) {
+			requestData.append(key, data[key]);
+		});
+
+		return window.fetch(wishlistConfig.ajaxUrl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+			body: requestData.toString()
+		}).then(function (response) {
+			return response.json().then(function (result) {
+				if (!response.ok || !result.success) {
+					var message = result && result.data && result.data.message;
+					throw new Error(message || 'Không thể đồng bộ danh sách yêu thích.');
+				}
+				return result.data;
+			});
+		});
+	}
+
+	function loadWishlist() {
+		if (!wishlistIsAccount) return Promise.resolve(readLocalWishlist());
+		return wishlistRequest('forme_living_get_wishlist').then(function (result) {
+			if (!result || !Array.isArray(result.items)) {
+				throw new Error('Dữ liệu danh sách yêu thích không hợp lệ.');
+			}
+			return result.items;
+		});
+	}
+
 	function saveWishlist(items) {
+		if (wishlistIsAccount) {
+			return wishlistRequest('forme_living_save_wishlist', {
+				product_ids: JSON.stringify(items.map(function (item) { return item.id; }))
+			}).then(function (result) {
+				if (!result || !Array.isArray(result.items)) {
+					throw new Error('Dữ liệu danh sách yêu thích không hợp lệ.');
+				}
+				wishlistData = result.items;
+				return wishlistData;
+			});
+		}
+
 		try {
 			window.localStorage.setItem(wishlistKey, JSON.stringify(items));
+			return Promise.resolve(items);
 		} catch (error) {
-			window.alert('Trình duyệt hiện không hỗ trợ lưu danh sách yêu thích.');
+			return Promise.reject(error);
 		}
+	}
+
+	function changeWishlist(updateItems) {
+		wishlistQueue = wishlistQueue.then(function () {
+			return wishlistReady.then(function (loaded) {
+				if (!loaded) throw new Error('Danh sách yêu thích của tài khoản chưa tải được.');
+				return saveWishlist(updateItems(readWishlist())).then(renderWishlist);
+			});
+		}).catch(function (error) {
+			window.console.error('Không thể cập nhật danh sách yêu thích.', error);
+			window.alert('Không thể cập nhật danh sách yêu thích. Vui lòng thử lại.');
+		});
+		return wishlistQueue;
 	}
 
 	function renderWishlist() {
@@ -40,8 +113,9 @@ document.addEventListener('DOMContentLoaded', function () {
 			row.querySelector('a').href = item.url;
 			row.querySelector('a').textContent = item.name;
 			row.querySelector('button').addEventListener('click', function () {
-				saveWishlist(readWishlist().filter(function (saved) { return saved.id !== item.id; }));
-				renderWishlist();
+				changeWishlist(function (savedItems) {
+					return savedItems.filter(function (saved) { return saved.id !== item.id; });
+				});
 			});
 			wishlistItems.appendChild(row);
 		});
@@ -304,20 +378,18 @@ document.addEventListener('DOMContentLoaded', function () {
 	document.addEventListener('click', function (event) {
 		var button = event.target.closest('.forme-wishlist-toggle');
 		if (button) {
-			var items = readWishlist();
 			var id = button.dataset.productId;
-			if (items.some(function (item) { return item.id === id; })) {
-				items = items.filter(function (item) { return item.id !== id; });
-			} else {
-				items.push({
+			changeWishlist(function (items) {
+				if (items.some(function (item) { return item.id === id; })) {
+					return items.filter(function (item) { return item.id !== id; });
+				}
+				return items.concat([{
 					id: id,
 					name: button.dataset.productName,
 					url: button.dataset.productUrl,
 					image: button.dataset.productImage
-				});
-			}
-			saveWishlist(items);
-			renderWishlist();
+				}]);
+			});
 			return;
 		}
 
@@ -356,5 +428,13 @@ document.addEventListener('DOMContentLoaded', function () {
 		if (event.target.closest('.dialog-close') && quickView) quickView.close();
 	});
 
-	renderWishlist();
+	wishlistReady = loadWishlist().then(function (items) {
+		wishlistData = items;
+		renderWishlist();
+		return true;
+	}).catch(function (error) {
+		window.console.error('Không thể tải danh sách yêu thích.', error);
+		window.alert('Không thể tải danh sách yêu thích. Vui lòng tải lại trang.');
+		return false;
+	});
 });

@@ -21,18 +21,20 @@
 				<?php forme_living_primary_menu(); ?>
 			</nav>
 			<div class="header-actions">
+				<?php if ( function_exists( 'wc_get_page_permalink' ) ) : ?>
+					<button class="header-link wishlist-open" type="button" aria-controls="wishlist-drawer"><?php esc_html_e( 'Yêu thích', 'forme-living' ); ?> <span class="wishlist-count">0</span></button>
+				<?php endif; ?>
 				<form class="header-search" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>">
 					<label class="screen-reader-text" for="header-product-search"><?php esc_html_e( 'Tìm kiếm sản phẩm và bài viết', 'forme-living' ); ?></label>
 					<input id="header-product-search" type="search" name="s" placeholder="<?php esc_attr_e( 'Tìm kiếm', 'forme-living' ); ?>" value="<?php echo esc_attr( get_search_query() ); ?>">
 					<button type="submit" aria-label="<?php esc_attr_e( 'Tìm kiếm', 'forme-living' ); ?>">⌕</button>
 				</form>
 				<?php if ( function_exists( 'wc_get_page_permalink' ) ) : ?>
-					<a class="header-link" href="<?php echo esc_url( wc_get_page_permalink( 'myaccount' ) ); ?>"><?php esc_html_e( 'Tài khoản', 'forme-living' ); ?></a>
-					<button class="header-link wishlist-open" type="button" aria-controls="wishlist-drawer"><?php esc_html_e( 'Yêu thích', 'forme-living' ); ?> <span class="wishlist-count">0</span></button>
 					<a class="header-link cart-link" href="<?php echo esc_url( wc_get_cart_url() ); ?>">
 						<?php esc_html_e( 'Giỏ hàng', 'forme-living' ); ?>
 						<span class="cart-count"><?php echo esc_html( WC()->cart ? WC()->cart->get_cart_contents_count() : 0 ); ?></span>
 					</a>
+					<a class="header-link" href="<?php echo esc_url( wc_get_page_permalink( 'myaccount' ) ); ?>"><?php esc_html_e( 'Tài khoản', 'forme-living' ); ?></a>
 				<?php endif; ?>
 			</div>
 		</div>

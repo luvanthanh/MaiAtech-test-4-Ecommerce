@@ -119,7 +119,7 @@ if ( $hero_product && $hero_product->get_image_id() ) {
 		<div class="home-editorial-art" aria-hidden="true"><span></span><i></i></div>
 		<div class="home-editorial-copy">
 			<p class="eyebrow"><?php esc_html_e( 'Một góc nhỏ, một cảm xúc mới', 'forme-living' ); ?></p>
-			<h2><?php esc_html_e( 'Ngôi nhà đẹp nhất là nơi bạn được là chính mình.', 'forme-living' ); ?></h2>
+			<h2><?php esc_html_e( 'Một ngôi nhà đẹp là nơi bạn được là chính mình.', 'forme-living' ); ?></h2>
 			<p><?php esc_html_e( 'Từ chiếc ghế đọc sách đến chiếc bàn bên ô cửa, hãy chọn những món đồ khiến mỗi ngày ở nhà trở nên đáng mong chờ.', 'forme-living' ); ?></p>
 			<a class="button button-light" href="<?php echo esc_url( $shop_url ); ?>"><?php esc_html_e( 'Tìm cảm hứng cho căn nhà', 'forme-living' ); ?> <span aria-hidden="true">→</span></a>
 		</div>
@@ -155,7 +155,7 @@ if ( $journal_posts->have_posts() ) :
 	?>
 	<section class="section journal-section" id="home-journal">
 		<div class="section-heading">
-			<div><p class="eyebrow"><?php esc_html_e( 'Ý tưởng cho tổ ấm', 'forme-living' ); ?></p><h2><?php esc_html_e( 'Tạp chí không gian sống', 'forme-living' ); ?></h2></div>
+			<div><p class="eyebrow"><?php esc_html_e( 'Ý tưởng cho tổ ấm', 'forme-living' ); ?></p><h2 class="journal-section-title"><?php esc_html_e( "Tạp chí không gian trong nhà", 'forme-living' ); ?></h2></div>
 			<?php $journal_page_id = absint( get_option( 'page_for_posts' ) ); ?>
 			<a class="text-link" href="<?php echo esc_url( $journal_page_id ? get_permalink( $journal_page_id ) : get_permalink( $journal_posts->posts[0] ) ); ?>"><?php esc_html_e( 'Xem tất cả bài viết', 'forme-living' ); ?> →</a>
 		</div>

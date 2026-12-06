@@ -112,6 +112,15 @@ function forme_living_render_empty_cart_or_checkout( $content ) {
 }
 add_filter( 'the_content', 'forme_living_render_empty_cart_or_checkout', 20 );
 
+function forme_living_checkout_shipping_address_label( $translated_text, $text, $domain ) {
+	if ( 'woocommerce' === $domain && 'Ship to a different address?' === $text ) {
+		return 'Giao hàng ở một địa chỉ khác?';
+	}
+
+	return $translated_text;
+}
+add_filter( 'gettext_woocommerce', 'forme_living_checkout_shipping_address_label', 20, 3 );
+
 function forme_living_menu_fallback() {
 	echo '<ul class="menu"><li><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Trang chủ', 'forme-living' ) . '</a></li>';
 	if ( function_exists( 'wc_get_page_permalink' ) ) {

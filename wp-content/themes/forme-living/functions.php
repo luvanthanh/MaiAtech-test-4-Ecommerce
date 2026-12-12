@@ -178,8 +178,32 @@ function forme_living_single_product_actions() {
 		esc_attr( get_woocommerce_currency_symbol() ),
 		esc_attr( get_option( 'woocommerce_currency_pos', 'left' ) )
 	);
+	echo '<button class="button forme-buy-now" type="submit" name="forme_living_buy_now" value="1">' . esc_html__( 'Mua ngay', 'forme-living' ) . '</button>';
 }
 add_action( 'woocommerce_after_add_to_cart_button', 'forme_living_single_product_actions' );
+
+function forme_living_buy_now_redirect( $url ) {
+	if ( isset( $_REQUEST['forme_living_buy_now'] ) && '1' === sanitize_text_field( wp_unslash( $_REQUEST['forme_living_buy_now'] ) ) ) {
+		return wc_get_checkout_url();
+	}
+
+	return $url;
+}
+add_filter( 'woocommerce_add_to_cart_redirect', 'forme_living_buy_now_redirect' );
+
+function forme_living_attribute_label( $label, $name, $product ) {
+	$normalized = sanitize_title( $name );
+	$normalized = preg_replace( '/^pa_/', '', $normalized );
+	if ( in_array( $normalized, array( 'color', 'colors', 'colour', 'colours' ), true ) ) {
+		return __( 'Color', 'forme-living' );
+	}
+	if ( in_array( $normalized, array( 'size', 'sizes', 'footers', 'length' ), true ) ) {
+		return __( 'Size', 'forme-living' );
+	}
+
+	return $label;
+}
+add_filter( 'woocommerce_attribute_label', 'forme_living_attribute_label', 10, 3 );
 
 function forme_living_product_service_info() {
 	echo '<div class="forme-product-service"><p><strong>' . esc_html__( 'Thông tin giao hàng', 'forme-living' ) . '</strong><span>' . esc_html__( 'Phí và thời gian dự kiến được cập nhật theo địa chỉ ở bước thanh toán.', 'forme-living' ) . '</span></p><p><strong>' . esc_html__( 'Chính sách đổi trả', 'forme-living' ) . '</strong><span>' . esc_html__( 'Vui lòng liên hệ cửa hàng để xác nhận điều kiện áp dụng trước khi gửi sản phẩm.', 'forme-living' ) . '</span></p></div>';
@@ -204,6 +228,105 @@ function forme_living_render_empty_cart_or_checkout( $content ) {
 	return $content;
 }
 add_filter( 'the_content', 'forme_living_render_empty_cart_or_checkout', 20 );
+
+function forme_living_newsletter_redirect( $status ) {
+	$redirect = wp_get_referer();
+	wp_safe_redirect( add_query_arg( 'newsletter', $status, $redirect ? $redirect : home_url( '/' ) ) );
+	exit;
+}
+
+function forme_living_newsletter_signup() {
+	check_admin_referer( 'forme_living_newsletter_signup', 'forme_living_newsletter_nonce' );
+
+	$honeypot = isset( $_POST['website'] ) && is_scalar( $_POST['website'] ) ? sanitize_text_field( wp_unslash( $_POST['website'] ) ) : '';
+	$email    = isset( $_POST['email'] ) && is_scalar( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+	if ( '' !== $honeypot || ! is_email( $email ) ) {
+		forme_living_newsletter_redirect( 'invalid' );
+	}
+
+	$subscribers = get_option( 'forme_living_newsletter_subscribers', array() );
+	$subscribers = is_array( $subscribers ) ? $subscribers : array();
+	$email_key   = strtolower( $email );
+	if ( isset( $subscribers[ $email_key ] ) ) {
+		forme_living_newsletter_redirect( 'exists' );
+	}
+
+	$subscribers[ $email_key ] = current_time( 'mysql' );
+	update_option( 'forme_living_newsletter_subscribers', $subscribers, false );
+	forme_living_newsletter_redirect( 'success' );
+}
+add_action( 'admin_post_nopriv_forme_living_newsletter_signup', 'forme_living_newsletter_signup' );
+add_action( 'admin_post_forme_living_newsletter_signup', 'forme_living_newsletter_signup' );
+
+function forme_living_remove_newsletter_subscriber() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'You are not allowed to manage newsletter subscribers.', 'forme-living' ), '', array( 'response' => 403 ) );
+	}
+
+	$email = isset( $_POST['email'] ) && is_scalar( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+	check_admin_referer( 'forme_living_remove_newsletter_subscriber_' . md5( strtolower( $email ) ) );
+	$subscribers = get_option( 'forme_living_newsletter_subscribers', array() );
+	if ( is_array( $subscribers ) ) {
+		unset( $subscribers[ strtolower( $email ) ] );
+		update_option( 'forme_living_newsletter_subscribers', $subscribers, false );
+	}
+
+	wp_safe_redirect( admin_url( 'options-general.php?page=forme-living-newsletter&subscriber=removed' ) );
+	exit;
+}
+add_action( 'admin_post_forme_living_remove_newsletter_subscriber', 'forme_living_remove_newsletter_subscriber' );
+
+function forme_living_newsletter_admin_page() {
+	add_options_page(
+		__( 'Newsletter subscribers', 'forme-living' ),
+		__( 'Newsletter', 'forme-living' ),
+		'manage_options',
+		'forme-living-newsletter',
+		'forme_living_render_newsletter_admin_page'
+	);
+}
+add_action( 'admin_menu', 'forme_living_newsletter_admin_page' );
+
+function forme_living_render_newsletter_admin_page() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+
+	$subscribers = get_option( 'forme_living_newsletter_subscribers', array() );
+	$subscribers = is_array( $subscribers ) ? $subscribers : array();
+	?>
+	<div class="wrap">
+		<h1><?php esc_html_e( 'Newsletter subscribers', 'forme-living' ); ?></h1>
+		<?php if ( isset( $_GET['subscriber'] ) && 'removed' === sanitize_key( wp_unslash( $_GET['subscriber'] ) ) ) : ?>
+			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Subscriber removed.', 'forme-living' ); ?></p></div>
+		<?php endif; ?>
+		<p><?php esc_html_e( 'Addresses are stored on this WordPress site. Remove addresses here when a subscriber requests it.', 'forme-living' ); ?></p>
+		<table class="widefat striped">
+			<thead><tr><th><?php esc_html_e( 'Email', 'forme-living' ); ?></th><th><?php esc_html_e( 'Subscribed', 'forme-living' ); ?></th><th><?php esc_html_e( 'Actions', 'forme-living' ); ?></th></tr></thead>
+			<tbody>
+				<?php if ( $subscribers ) : ?>
+					<?php foreach ( $subscribers as $email => $subscribed_at ) : ?>
+						<tr>
+							<td><?php echo esc_html( $email ); ?></td>
+							<td><?php echo esc_html( $subscribed_at ); ?></td>
+							<td>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+									<input type="hidden" name="action" value="forme_living_remove_newsletter_subscriber">
+									<input type="hidden" name="email" value="<?php echo esc_attr( $email ); ?>">
+									<?php wp_nonce_field( 'forme_living_remove_newsletter_subscriber_' . md5( strtolower( $email ) ) ); ?>
+									<button class="button" type="submit"><?php esc_html_e( 'Remove', 'forme-living' ); ?></button>
+								</form>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				<?php else : ?>
+					<tr><td colspan="3"><?php esc_html_e( 'No subscribers yet.', 'forme-living' ); ?></td></tr>
+				<?php endif; ?>
+			</tbody>
+		</table>
+	</div>
+	<?php
+}
 
 function forme_living_woocommerce_frontend_labels( $translated_text, $text, $domain ) {
 	if ( 'woocommerce' === $domain && 'Ship to a different address?' === $text ) {
@@ -287,36 +410,192 @@ function forme_living_primary_menu() {
 	}
 }
 
-function forme_living_filter_products( $query ) {
-	$is_shop_archive      = $query->is_post_type_archive( 'product' ) || $query->is_page( wc_get_page_id( 'shop' ) );
-	$is_product_taxonomy = $query->is_tax( get_object_taxonomies( 'product' ) );
-	if ( is_admin() || ! $query->is_main_query() || ( ! $is_shop_archive && ! $is_product_taxonomy ) ) {
+function forme_living_attribute_filter_group( $attribute_name ) {
+	$name = sanitize_title( $attribute_name );
+	$name = preg_replace( '/^attribute_/', '', $name );
+	$name = preg_replace( '/^pa_/', '', $name );
+
+	if ( in_array( $name, array( 'color', 'colors', 'colour', 'colours' ), true ) ) {
+		return 'color';
+	}
+	if ( in_array( $name, array( 'size', 'sizes', 'footers', 'length' ), true ) ) {
+		return 'size';
+	}
+
+	return '';
+}
+
+function forme_living_get_attribute_filter_terms( $filter_group ) {
+	static $cache = array();
+	if ( isset( $cache[ $filter_group ] ) ) {
+		return $cache[ $filter_group ];
+	}
+
+	$options  = array();
+	$products = wc_get_products(
+		array(
+			'status' => 'publish',
+			'limit'  => -1,
+			'type'   => array( 'simple', 'variable' ),
+		)
+	);
+
+	foreach ( $products as $product ) {
+		$variation_ids = $product->is_type( 'variable' ) ? $product->get_children() : array();
+		if ( $variation_ids ) {
+			foreach ( array_map( 'wc_get_product', $variation_ids ) as $variation ) {
+				if ( ! $variation instanceof WC_Product ) {
+					continue;
+				}
+				foreach ( $variation->get_attributes() as $attribute_name => $value ) {
+					forme_living_add_attribute_filter_option( $options, $filter_group, $attribute_name, $value, $product->get_id() );
+				}
+			}
+			continue;
+		}
+
+		foreach ( $product->get_attributes() as $attribute ) {
+			if ( ! $attribute instanceof WC_Product_Attribute || $filter_group !== forme_living_attribute_filter_group( $attribute->get_name() ) ) {
+				continue;
+			}
+			$values = $attribute->get_options();
+			if ( $attribute->is_taxonomy() ) {
+				$values = array_map(
+					static function ( $term_id ) use ( $attribute ) {
+						$term = get_term( $term_id, $attribute->get_name() );
+						return $term && ! is_wp_error( $term ) ? $term->name : '';
+					},
+					$values
+				);
+			}
+			foreach ( $values as $value ) {
+				forme_living_add_attribute_filter_option( $options, $filter_group, $attribute->get_name(), $value, $product->get_id() );
+			}
+		}
+	}
+
+	$terms = array();
+	foreach ( $options as $slug => $option ) {
+		$product_ids = array_values( array_unique( $option['product_ids'] ) );
+		$terms[]     = (object) array(
+			'slug'        => $slug,
+			'name'        => $option['name'],
+			'count'       => count( $product_ids ),
+			'product_ids' => $product_ids,
+		);
+	}
+
+	usort(
+		$terms,
+		static function ( $a, $b ) {
+			return strcasecmp( $a->name, $b->name );
+		}
+	);
+
+	$cache[ $filter_group ] = $terms;
+	return $cache[ $filter_group ];
+}
+
+function forme_living_add_attribute_filter_option( &$options, $filter_group, $attribute_name, $value, $product_id ) {
+	if ( $filter_group !== forme_living_attribute_filter_group( $attribute_name ) || ! is_scalar( $value ) || '' === (string) $value ) {
 		return;
 	}
 
-	$tax_filters = array(
-		'f_category' => 'product_cat',
-		'f_color'    => 'pa_color',
-		'f_size'     => 'pa_size',
-		'f_brand'    => 'pa_brand',
-	);
-	$tax_query   = (array) $query->get( 'tax_query' );
+	$label    = (string) $value;
+	$taxonomy = sanitize_title( $attribute_name );
+	if ( taxonomy_exists( $taxonomy ) ) {
+		$term = get_term_by( 'slug', sanitize_title( $value ), $taxonomy );
+		if ( $term && ! is_wp_error( $term ) ) {
+			$label = $term->name;
+		}
+	}
+	$slug = sanitize_title( $label );
+	if ( '' === $slug ) {
+		return;
+	}
 
+	if ( ! isset( $options[ $slug ] ) ) {
+		$options[ $slug ] = array(
+			'name'        => $label,
+			'product_ids' => array(),
+		);
+	}
+	$options[ $slug ]['product_ids'][] = absint( $product_id );
+}
+
+function forme_living_get_brand_filter_taxonomy() {
+	foreach ( array( 'product_brand', 'pa_brand' ) as $taxonomy ) {
+		if ( ! taxonomy_exists( $taxonomy ) ) {
+			continue;
+		}
+		$terms = get_terms(
+			array(
+				'taxonomy'   => $taxonomy,
+				'hide_empty' => true,
+				'number'     => 1,
+			)
+		);
+		if ( ! is_wp_error( $terms ) && $terms ) {
+			return $taxonomy;
+		}
+	}
+
+	return '';
+}
+
+function forme_living_get_shop_product_query() {
+	global $wp_query;
+
+	$tax_query  = WC()->query->get_tax_query( (array) $wp_query->get( 'tax_query' ) );
+	$meta_query = WC()->query->get_meta_query( (array) $wp_query->get( 'meta_query' ) );
+	$orderby    = WC()->query->get_catalog_ordering_args();
+	if ( is_product_taxonomy() ) {
+		$current_term = get_queried_object();
+		if ( $current_term instanceof WP_Term ) {
+			$tax_query[] = array(
+				'taxonomy' => $current_term->taxonomy,
+				'field'    => 'term_id',
+				'terms'    => array( $current_term->term_id ),
+			);
+		}
+	}
+	$per_page   = max( 1, absint( apply_filters( 'loop_shop_per_page', 16 ) ) );
+	$query_args = array_merge(
+		array(
+			'post_type'           => 'product',
+			'post_status'         => 'publish',
+			'posts_per_page'      => $per_page,
+			'paged'               => max( 1, absint( get_query_var( 'paged' ) ) ),
+			'ignore_sticky_posts' => true,
+			'tax_query'           => $tax_query,
+			'meta_query'          => $meta_query,
+		),
+		$orderby
+	);
+
+	if ( $wp_query->get( 's' ) ) {
+		$query_args['s'] = sanitize_text_field( $wp_query->get( 's' ) );
+	}
+
+	$tax_filters = array( 'f_category' => 'product_cat' );
+	$brand_taxonomy = forme_living_get_brand_filter_taxonomy();
+	if ( $brand_taxonomy ) {
+		$tax_filters['f_brand'] = $brand_taxonomy;
+	}
 	foreach ( $tax_filters as $param => $taxonomy ) {
 		if ( ! taxonomy_exists( $taxonomy ) || empty( $_GET[ $param ] ) ) {
 			continue;
 		}
-
-		$selected = array_map( 'sanitize_title', (array) wp_unslash( $_GET[ $param ] ) );
-		$selected = array_filter(
+		$raw_selected = is_array( $_GET[ $param ] ) ? wp_unslash( $_GET[ $param ] ) : array( wp_unslash( $_GET[ $param ] ) );
+		$selected     = array_map( 'sanitize_title', array_filter( $raw_selected, 'is_scalar' ) );
+		$selected     = array_filter(
 			$selected,
 			static function ( $slug ) use ( $taxonomy ) {
 				return term_exists( $slug, $taxonomy );
 			}
 		);
-
 		if ( $selected ) {
-			$tax_query[] = array(
+			$query_args['tax_query'][] = array(
 				'taxonomy' => $taxonomy,
 				'field'    => 'slug',
 				'terms'    => $selected,
@@ -324,12 +603,30 @@ function forme_living_filter_products( $query ) {
 		}
 	}
 
-	if ( count( $tax_query ) > 1 ) {
-		$query->set( 'tax_query', $tax_query );
+	$attribute_product_ids = null;
+	foreach ( array( 'f_color' => 'color', 'f_size' => 'size' ) as $param => $filter_group ) {
+		if ( empty( $_GET[ $param ] ) ) {
+			continue;
+		}
+		$raw_selected = is_array( $_GET[ $param ] ) ? wp_unslash( $_GET[ $param ] ) : array( wp_unslash( $_GET[ $param ] ) );
+		$selected     = array_map( 'sanitize_title', array_filter( $raw_selected, 'is_scalar' ) );
+		$group_ids    = array();
+		foreach ( forme_living_get_attribute_filter_terms( $filter_group ) as $term ) {
+			if ( in_array( $term->slug, $selected, true ) ) {
+				$group_ids = array_merge( $group_ids, $term->product_ids );
+			}
+		}
+		$group_ids = array_values( array_unique( array_map( 'absint', $group_ids ) ) );
+		$attribute_product_ids = null === $attribute_product_ids
+			? $group_ids
+			: array_values( array_intersect( $attribute_product_ids, $group_ids ) );
+	}
+	if ( null !== $attribute_product_ids ) {
+		$query_args['post__in'] = $attribute_product_ids ? $attribute_product_ids : array( 0 );
 	}
 
-	$min_price = isset( $_GET['min_price'] ) ? wc_format_decimal( wp_unslash( $_GET['min_price'] ) ) : '';
-	$max_price = isset( $_GET['max_price'] ) ? wc_format_decimal( wp_unslash( $_GET['max_price'] ) ) : '';
+	$min_price = isset( $_GET['min_price'] ) && is_scalar( $_GET['min_price'] ) ? wc_format_decimal( wp_unslash( $_GET['min_price'] ) ) : '';
+	$max_price = isset( $_GET['max_price'] ) && is_scalar( $_GET['max_price'] ) ? wc_format_decimal( wp_unslash( $_GET['max_price'] ) ) : '';
 	if ( '' !== $min_price || '' !== $max_price ) {
 		$price_clause = array( 'key' => '_price', 'type' => 'DECIMAL(10,2)' );
 		if ( '' !== $min_price && '' !== $max_price ) {
@@ -342,26 +639,35 @@ function forme_living_filter_products( $query ) {
 			$price_clause['value']   = $max_price;
 			$price_clause['compare'] = '<=';
 		}
-		$meta_query   = (array) $query->get( 'meta_query' );
-		$meta_query[] = $price_clause;
-		$query->set( 'meta_query', $meta_query );
+		$query_args['meta_query'][] = $price_clause;
 	}
-
 	if ( ! empty( $_GET['in_stock'] ) ) {
-		$meta_query   = (array) $query->get( 'meta_query' );
-		$meta_query[] = array(
-			'key'   => '_stock_status',
-			'value' => 'instock',
+		$query_args['meta_query'][] = array(
+			'key'     => '_stock_status',
+			'value'   => array( 'instock', 'onbackorder' ),
+			'compare' => 'IN',
 		);
-		$query->set( 'meta_query', $meta_query );
+	}
+	if ( ! empty( $_GET['on_sale'] ) ) {
+		$sale_ids = array();
+		foreach ( wc_get_product_ids_on_sale() as $sale_id ) {
+			$sale_product = wc_get_product( $sale_id );
+			if ( $sale_product ) {
+				$sale_ids[] = $sale_product->is_type( 'variation' ) ? $sale_product->get_parent_id() : $sale_product->get_id();
+			}
+		}
+		$sale_ids = array_values( array_unique( array_filter( array_map( 'absint', $sale_ids ) ) ) );
+		if ( isset( $query_args['post__in'] ) ) {
+			$sale_ids = array_values( array_intersect( $sale_ids, $query_args['post__in'] ) );
+		}
+		$query_args['post__in'] = $sale_ids;
+		if ( ! $query_args['post__in'] ) {
+			$query_args['post__in'] = array( 0 );
+		}
 	}
 
-	if ( ! empty( $_GET['on_sale'] ) ) {
-		$sale_ids = wc_get_product_ids_on_sale();
-		$query->set( 'post__in', $sale_ids ? $sale_ids : array( 0 ) );
-	}
+	return new WP_Query( $query_args );
 }
-add_action( 'pre_get_posts', 'forme_living_filter_products', 20 );
 
 function forme_living_remove_empty_price_filters( $wp ) {
 	if ( is_admin() ) {
@@ -436,6 +742,18 @@ function forme_living_seed_attribute( $name, $slug, $values ) {
 	return (int) $attribute_id;
 }
 
+function forme_living_get_seed_image_ids() {
+	return get_posts(
+		array(
+			'post_type'      => 'attachment',
+			'post_status'    => 'inherit',
+			'post_mime_type' => 'image',
+			'numberposts'    => -1,
+			'fields'         => 'ids',
+		)
+	);
+}
+
 function forme_living_seed_catalog() {
 	check_admin_referer( 'forme_living_seed_catalog' );
 	if ( ! current_user_can( 'manage_woocommerce' ) || ! class_exists( 'WooCommerce' ) ) {
@@ -497,6 +815,7 @@ function forme_living_seed_catalog() {
 		array( 'Compact Writing Desk', 'Tables', 599, 499 ),
 		array( 'Relaxed Armchair', 'Chairs', 699, 599 ),
 	);
+	$image_ids = forme_living_get_seed_image_ids();
 
 	foreach ( $products as $index => $product_data ) {
 		list( $name, $category, $price, $sale_price ) = $product_data;
@@ -530,10 +849,14 @@ function forme_living_seed_catalog() {
 		$product->set_stock_status( 'instock' );
 		$product->set_reviews_allowed( true );
 		$product->set_featured( $index < 4 );
+		if ( $image_ids ) {
+			$product->set_image_id( absint( $image_ids[ $index % count( $image_ids ) ] ) );
+		}
 		$product->save();
 		wp_set_object_terms( $product->get_id(), 'Forme Living', $brand_taxonomy, false );
 
 		if ( $is_variable ) {
+			$variation_index = 0;
 			foreach ( $colors as $color ) {
 				foreach ( $sizes as $size ) {
 					$variation = new WC_Product_Variation();
@@ -549,7 +872,11 @@ function forme_living_seed_catalog() {
 					$variation->set_manage_stock( true );
 					$variation->set_stock_quantity( 4 );
 					$variation->set_stock_status( 'instock' );
+					if ( $image_ids ) {
+						$variation->set_image_id( absint( $image_ids[ ( $index + $variation_index ) % count( $image_ids ) ] ) );
+					}
 					$variation->save();
+					++$variation_index;
 				}
 			}
 			WC_Product_Variable::sync( $product->get_id() );
@@ -589,6 +916,8 @@ function forme_living_seed_journal() {
 	);
 
 	$category_ids = array_combine( array( 'Interiors', 'Materials', 'Living' ), $categories );
+	$image_ids    = forme_living_get_seed_image_ids();
+	$article_index = 0;
 	foreach ( $articles as $article ) {
 		$category_id = $category_ids[ $article[1] ];
 		$post_id = wp_insert_post(
@@ -606,6 +935,10 @@ function forme_living_seed_journal() {
 		if ( is_wp_error( $post_id ) ) {
 			wp_die( esc_html( $post_id->get_error_message() ) );
 		}
+		if ( $image_ids ) {
+			set_post_thumbnail( $post_id, absint( $image_ids[ $article_index % count( $image_ids ) ] ) );
+		}
+		++$article_index;
 	}
 }
 

@@ -34,6 +34,30 @@
 					<?php wp_nav_menu( array( 'theme_location' => 'social', 'container' => false, 'fallback_cb' => false ) ); ?>
 				</div>
 			<?php endif; ?>
+			<div class="footer-newsletter">
+				<h2><?php esc_html_e( 'Nhận tin mới', 'forme-living' ); ?></h2>
+				<p><?php esc_html_e( 'Đăng ký để nhận tin về bộ sưu tập và ưu đãi mới.', 'forme-living' ); ?></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="forme_living_newsletter_signup">
+					<?php wp_nonce_field( 'forme_living_newsletter_signup', 'forme_living_newsletter_nonce' ); ?>
+					<label class="screen-reader-text" for="footer-newsletter-email"><?php esc_html_e( 'Địa chỉ email', 'forme-living' ); ?></label>
+					<input id="footer-newsletter-email" type="email" name="email" required autocomplete="email" placeholder="<?php esc_attr_e( 'Email của bạn', 'forme-living' ); ?>">
+					<div class="newsletter-honeypot" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+					<button type="submit"><?php esc_html_e( 'Đăng ký', 'forme-living' ); ?></button>
+				</form>
+				<?php
+				$newsletter_status = isset( $_GET['newsletter'] ) ? sanitize_key( wp_unslash( $_GET['newsletter'] ) ) : '';
+				$newsletter_messages = array(
+					'success' => __( 'Cảm ơn bạn đã đăng ký nhận tin.', 'forme-living' ),
+					'exists'  => __( 'Email này đã có trong danh sách nhận tin.', 'forme-living' ),
+					'invalid' => __( 'Vui lòng kiểm tra lại địa chỉ email.', 'forme-living' ),
+				);
+				if ( isset( $newsletter_messages[ $newsletter_status ] ) ) :
+					?>
+					<p class="newsletter-status" role="status"><?php echo esc_html( $newsletter_messages[ $newsletter_status ] ); ?></p>
+				<?php endif; ?>
+				<p class="newsletter-privacy"><?php esc_html_e( 'Email được lưu trên website này và có thể yêu cầu gỡ khỏi danh sách bất cứ lúc nào.', 'forme-living' ); ?></p>
+			</div>
 		</div>
 		<div class="footer-bottom">
 			<span>&copy; <?php echo esc_html( gmdate( 'Y' ) ); ?> <?php bloginfo( 'name' ); ?></span>

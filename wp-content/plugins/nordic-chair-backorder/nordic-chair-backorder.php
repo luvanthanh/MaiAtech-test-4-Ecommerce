@@ -25,7 +25,7 @@ function vtshop_enqueue_storefront_styles() {
 add_action( 'wp_enqueue_scripts', 'vtshop_enqueue_storefront_styles', 20 );
 
 function vtshop_filter_product_archive( $query ) {
-	if ( is_admin() || ! $query->is_main_query() || ( ! is_shop() && ! is_product_taxonomy() ) || function_exists( 'forme_living_filter_products' ) ) {
+	if ( is_admin() || ! $query->is_main_query() || ( ! is_shop() && ! is_product_taxonomy() ) || function_exists( 'forme_living_get_shop_product_query' ) ) {
 		return;
 	}
 
@@ -97,7 +97,7 @@ function vtshop_filter_product_archive( $query ) {
 add_action( 'pre_get_posts', 'vtshop_filter_product_archive', 20 );
 
 function vtshop_render_product_filters() {
-	if ( function_exists( 'forme_living_filter_products' ) ) {
+	if ( function_exists( 'forme_living_get_shop_product_query' ) ) {
 		return;
 	}
 
@@ -107,7 +107,10 @@ function vtshop_render_product_filters() {
 		'vt_color'    => array( 'Màu sắc', 'pa_color' ),
 		'vt_size'     => array( 'Kích cỡ', 'pa_size' ),
 	);
-	$action = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : get_post_type_archive_link( 'product' );
+	$action = get_post_type_archive_link( 'product' );
+	if ( ! $action && function_exists( 'wc_get_page_permalink' ) ) {
+		$action = wc_get_page_permalink( 'shop' );
+	}
 	echo '<details class="vtshop-filter-panel"><summary>Lọc sản phẩm</summary><form method="get" action="' . esc_url( $action ) . '"><div class="vtshop-filter-groups">';
 
 	foreach ( $groups as $param => $group ) {
@@ -130,7 +133,7 @@ function vtshop_render_product_filters() {
 	$max_price = isset( $_GET['vt_max_price'] ) && is_scalar( $_GET['vt_max_price'] ) ? wc_format_decimal( wp_unslash( $_GET['vt_max_price'] ) ) : '';
 	echo '<fieldset><legend>Khoảng giá</legend><label>Từ <input type="number" min="0" step="1" name="vt_min_price" value="' . esc_attr( $min_price ) . '"></label><label>Đến <input type="number" min="0" step="1" name="vt_max_price" value="' . esc_attr( $max_price ) . '"></label></fieldset>';
 	echo '<fieldset><legend>Tình trạng</legend><label><input type="checkbox" name="vt_in_stock" value="1" ' . checked( ! empty( $_GET['vt_in_stock'] ), true, false ) . '> <span>Còn hàng</span></label><label><input type="checkbox" name="vt_on_sale" value="1" ' . checked( ! empty( $_GET['vt_on_sale'] ), true, false ) . '> <span>Đang khuyến mại</span></label></fieldset>';
-	echo '</div><div class="vtshop-filter-actions"><button type="submit">Áp dụng</button><a href="' . esc_url( $action ) . '">Xóa bộ lọc</a></div><input type="hidden" name="post_type" value="product"></form></details>';
+	echo '</div><div class="vtshop-filter-actions"><button type="submit">Áp dụng</button><a href="' . esc_url( $action ) . '">Xóa bộ lọc</a></div></form></details>';
 }
 add_action( 'woocommerce_before_shop_loop', 'vtshop_render_product_filters', 5 );
 

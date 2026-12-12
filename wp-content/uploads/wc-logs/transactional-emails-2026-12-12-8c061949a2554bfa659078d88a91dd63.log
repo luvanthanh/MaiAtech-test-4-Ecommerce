@@ -1,0 +1,2 @@
+2026-12-12T13:47:58+00:00 WARNING Email "customer_completed_order" for order #170 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"customer_completed_order","status":"failed","recipient":"nguyenvanb","order":170}
+2026-12-12T14:48:37+00:00 WARNING Email "cancelled_order" for order #70 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"cancelled_order","status":"failed","recipient":"luvanthanh","order":70}

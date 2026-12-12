@@ -2,6 +2,16 @@
 defined( 'ABSPATH' ) || exit;
 get_header( 'shop' );
 do_action( 'woocommerce_before_main_content' );
+$filter_action = get_post_type_archive_link( 'product' );
+if ( is_product_taxonomy() ) {
+	$current_term_url = get_term_link( get_queried_object() );
+	if ( ! is_wp_error( $current_term_url ) ) {
+		$filter_action = $current_term_url;
+	}
+}
+if ( ! $filter_action ) {
+	$filter_action = wc_get_page_permalink( 'shop' );
+}
 ?>
 <header class="shop-heading">
 	<p class="eyebrow"><?php esc_html_e( 'The Forme collection', 'forme-living' ); ?></p>
@@ -11,21 +21,43 @@ do_action( 'woocommerce_before_main_content' );
 
 <div class="shop-layout">
 	<aside class="shop-filters" aria-label="<?php esc_attr_e( 'Product filters', 'forme-living' ); ?>">
-		<form method="get" action="<?php echo esc_url( function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : get_post_type_archive_link( 'product' ) ); ?>">
+		<form method="get" action="<?php echo esc_url( $filter_action ); ?>">
 			<h2><?php esc_html_e( 'Filter products', 'forme-living' ); ?></h2>
 			<?php
 			$filter_groups = array(
 				'f_category' => array( 'Category', 'product_cat' ),
-				'f_brand'    => array( 'Brand', 'pa_brand' ),
-				'f_color'    => array( 'Color', 'pa_color' ),
-				'f_size'     => array( 'Size', 'pa_size' ),
 			);
+			$brand_taxonomy = forme_living_get_brand_filter_taxonomy();
+			if ( $brand_taxonomy ) {
+				$filter_groups['f_brand'] = array( 'Brand', $brand_taxonomy );
+			}
 			foreach ( $filter_groups as $param => $group ) :
 				$terms = forme_living_get_filter_terms( $group[1] );
 				if ( is_wp_error( $terms ) || ! $terms ) {
 					continue;
 				}
-				$selected = isset( $_GET[ $param ] ) ? array_map( 'sanitize_title', (array) wp_unslash( $_GET[ $param ] ) ) : array();
+				$raw_selected = isset( $_GET[ $param ] ) ? ( is_array( $_GET[ $param ] ) ? wp_unslash( $_GET[ $param ] ) : array( wp_unslash( $_GET[ $param ] ) ) ) : array();
+				$selected     = array_map( 'sanitize_title', array_filter( $raw_selected, 'is_scalar' ) );
+				?>
+				<fieldset class="filter-group">
+					<legend><?php echo esc_html( $group[0] ); ?></legend>
+					<?php foreach ( $terms as $term ) : ?>
+						<label class="filter-option">
+							<input type="checkbox" name="<?php echo esc_attr( $param ); ?>[]" value="<?php echo esc_attr( $term->slug ); ?>" <?php checked( in_array( $term->slug, $selected, true ) ); ?>>
+							<span><?php echo esc_html( $term->name ); ?></span>
+							<small><?php echo esc_html( $term->count ); ?></small>
+						</label>
+					<?php endforeach; ?>
+				</fieldset>
+			<?php endforeach; ?>
+			<?php foreach ( array( 'f_color' => array( 'Color', 'color' ), 'f_size' => array( 'Size', 'size' ) ) as $param => $group ) : ?>
+				<?php
+				$terms = forme_living_get_attribute_filter_terms( $group[1] );
+				if ( ! $terms ) {
+					continue;
+				}
+				$raw_selected = isset( $_GET[ $param ] ) ? ( is_array( $_GET[ $param ] ) ? wp_unslash( $_GET[ $param ] ) : array( wp_unslash( $_GET[ $param ] ) ) ) : array();
+				$selected     = array_map( 'sanitize_title', array_filter( $raw_selected, 'is_scalar' ) );
 				?>
 				<fieldset class="filter-group">
 					<legend><?php echo esc_html( $group[0] ); ?></legend>
@@ -41,8 +73,8 @@ do_action( 'woocommerce_before_main_content' );
 			<fieldset class="filter-group">
 				<legend><?php esc_html_e( 'Price range', 'forme-living' ); ?></legend>
 				<div class="price-fields">
-					<label><span><?php esc_html_e( 'Min', 'forme-living' ); ?></span><input type="number" min="0" step="1" name="min_price" value="<?php echo isset( $_GET['min_price'] ) ? esc_attr( wc_format_decimal( wp_unslash( $_GET['min_price'] ) ) ) : ''; ?>"></label>
-					<label><span><?php esc_html_e( 'Max', 'forme-living' ); ?></span><input type="number" min="0" step="1" name="max_price" value="<?php echo isset( $_GET['max_price'] ) ? esc_attr( wc_format_decimal( wp_unslash( $_GET['max_price'] ) ) ) : ''; ?>"></label>
+					<label><span><?php esc_html_e( 'Min', 'forme-living' ); ?></span><input type="number" min="0" step="1" name="min_price" value="<?php echo isset( $_GET['min_price'] ) && is_scalar( $_GET['min_price'] ) ? esc_attr( wc_format_decimal( wp_unslash( $_GET['min_price'] ) ) ) : ''; ?>"></label>
+					<label><span><?php esc_html_e( 'Max', 'forme-living' ); ?></span><input type="number" min="0" step="1" name="max_price" value="<?php echo isset( $_GET['max_price'] ) && is_scalar( $_GET['max_price'] ) ? esc_attr( wc_format_decimal( wp_unslash( $_GET['max_price'] ) ) ) : ''; ?>"></label>
 				</div>
 			</fieldset>
 			<fieldset class="filter-group">
@@ -51,29 +83,34 @@ do_action( 'woocommerce_before_main_content' );
 				<label class="filter-option"><input type="checkbox" name="on_sale" value="1" <?php checked( ! empty( $_GET['on_sale'] ) ); ?>><span><?php esc_html_e( 'On sale', 'forme-living' ); ?></span></label>
 			</fieldset>
 			<button class="button button-dark filter-submit" type="submit"><?php esc_html_e( 'Apply filters', 'forme-living' ); ?></button>
-			<a class="clear-filters" href="<?php echo esc_url( function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : get_post_type_archive_link( 'product' ) ); ?>"><?php esc_html_e( 'Clear all', 'forme-living' ); ?></a>
+			<a class="clear-filters" href="<?php echo esc_url( $filter_action ); ?>"><?php esc_html_e( 'Clear all', 'forme-living' ); ?></a>
 			<?php if ( isset( $_GET['s'] ) ) : ?><input type="hidden" name="s" value="<?php echo esc_attr( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ); ?>"><?php endif; ?>
-			<input type="hidden" name="post_type" value="product">
 		</form>
 	</aside>
 
 	<div class="shop-results">
 		<?php
-		if ( woocommerce_product_loop() ) {
+		$shop_query = forme_living_get_shop_product_query();
+		if ( $shop_query->have_posts() ) {
+			wc_set_loop_prop( 'current_page', max( 1, absint( $shop_query->get( 'paged' ) ) ) );
+			wc_set_loop_prop( 'is_paginated', $shop_query->max_num_pages > 1 );
+			wc_set_loop_prop( 'total', $shop_query->found_posts );
+			wc_set_loop_prop( 'total_pages', $shop_query->max_num_pages );
+			wc_set_loop_prop( 'per_page', $shop_query->get( 'posts_per_page' ) );
 			do_action( 'woocommerce_before_shop_loop' );
 			woocommerce_product_loop_start();
-			if ( wc_get_loop_prop( 'total' ) ) {
-				while ( have_posts() ) {
-					the_post();
-					do_action( 'woocommerce_shop_loop' );
-					wc_get_template_part( 'content', 'product' );
-				}
+			while ( $shop_query->have_posts() ) {
+				$shop_query->the_post();
+				do_action( 'woocommerce_shop_loop' );
+				wc_get_template_part( 'content', 'product' );
 			}
 			woocommerce_product_loop_end();
 			do_action( 'woocommerce_after_shop_loop' );
+			wp_reset_postdata();
 		} else {
 			do_action( 'woocommerce_no_products_found' );
 		}
+		wc_reset_loop();
 		?>
 	</div>
 </div>

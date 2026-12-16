@@ -1,0 +1,3 @@
+2026-12-16T02:25:36+00:00 WARNING Email "customer_new_account" for user #9 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"customer_new_account","status":"failed","recipient":"nguyenvanx","user":9}
+2026-12-16T02:26:50+00:00 WARNING Email "new_order" for order #174 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"new_order","status":"failed","recipient":"luvanthanh","order":174}
+2026-12-16T02:26:52+00:00 WARNING Email "customer_on_hold_order" for order #174 failed to send: Không thể khởi tạo hàm thư. CONTEXT: {"email_type":"customer_on_hold_order","status":"failed","recipient":"nguyenvanx","order":174}

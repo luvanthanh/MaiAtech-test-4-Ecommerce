@@ -172,3 +172,27 @@ function vtshop_nordic_chair_availability_class( $class, $product ) {
 	return vtshop_is_nordic_chair( $product ) ? 'available-on-backorder' : $class;
 }
 add_filter( 'woocommerce_get_availability_class', 'vtshop_nordic_chair_availability_class', 10, 2 );
+
+function vtshop_validate_registration_fields( $errors, $username, $password, $email ) {
+	if ( ! is_wp_error( $errors ) ) {
+		return $errors;
+	}
+
+	if ( '' === trim( (string) $username ) ) {
+		$errors->add( 'registration-error-missing-username', 'Vui lòng nhập tên đăng nhập.' );
+	}
+
+	if ( mb_strlen( (string) $password, 'UTF-8' ) < 6 ) {
+		$errors->add( 'registration-error-password-too-short', 'Mật khẩu phải có ít nhất 6 ký tự.' );
+	}
+
+	return $errors;
+}
+add_filter( 'woocommerce_process_registration_errors', 'vtshop_validate_registration_fields', 10, 4 );
+
+function vtshop_disable_registration_password_strength_meter() {
+	if ( is_account_page() && ! is_user_logged_in() && 'yes' === get_option( 'woocommerce_enable_myaccount_registration' ) ) {
+		wp_dequeue_script( 'wc-password-strength-meter' );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'vtshop_disable_registration_password_strength_meter', 100 );
